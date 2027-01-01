@@ -341,17 +341,27 @@ export class TaygedoApi {
       },
     })
 
-    const data = await readJson(response, 'getBindRole') as {
+    // roleId 在接口里是数字（0 表示未绑定），用字符串保留原始精度后再统一转成字符串，
+    // 否则登录流程会把数字 roleId 写进账号配置，后续校验会直接拒绝。
+    const data = await readJson(response, 'getBindRole', { preserveIntegerFields: ['roleId'] }) as {
       code?: number
       msg?: string
-      data?: BindRoleResponse
+      data?: {
+        roleId?: string | number | null
+        roleName?: string | null
+      }
     }
 
     if (!response.ok || data.code !== 0 || !data.data) {
       throw apiResponseError('getBindRole', response, data, '获取绑定角色请求失败')
     }
 
-    return data.data
+    const roleId = normalizeRoleId(data.data.roleId)
+    const roleName = normalizeRoleName(data.data.roleName)
+    return {
+      ...(roleId ? { roleId } : {}),
+      ...(roleName ? { roleName } : {}),
+    }
   }
 
   async getGameRoles(accessToken: string, uid: string, deviceId: string, gameId = '1256'): Promise<GameRolesResponse> {
@@ -866,6 +876,24 @@ function laohuAndroidBaseParams(
 function normalizeLaohuUserId(userId: string | number | null | undefined): string | undefined {
   const value = userId === null || userId === undefined ? '' : String(userId).trim()
   return value || undefined
+}
+
+function normalizeRoleId(value: unknown): string | undefined {
+  const text = typeof value === 'number' && Number.isFinite(value)
+    ? String(value)
+    : typeof value === 'string'
+      ? value.trim()
+      : ''
+  // 0 表示该游戏下未绑定角色，不写入账号配置。
+  return text && text !== '0' ? text : undefined
+}
+
+function normalizeRoleName(value: unknown): string | undefined {
+  if (typeof value !== 'string') {
+    return undefined
+  }
+  const text = value.trim()
+  return text || undefined
 }
 
 function formEncode(data: Record<string, string>): string {
