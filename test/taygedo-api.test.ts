@@ -203,6 +203,32 @@ describe('TaygedoApi', () => {
     expect(fetchMock.mock.calls[0]?.[1]).not.toHaveProperty('body')
   })
 
+  it('normalizes numeric bind role ids and drops unbound roles', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(
+        '{"code":0,"msg":"ok","data":{"roleId":1234567890123456789,"roleName":"角色一"}}',
+        { status: 200 },
+      ))
+      .mockResolvedValueOnce(new Response(
+        '{"code":0,"msg":"ok","data":{"roleId":0,"roleName":""}}',
+        { status: 200 },
+      ))
+    const api = new TaygedoApi({ fetch: fetchMock })
+
+    await expect(api.getBindRole('access-token', 'uid-1')).resolves.toEqual({
+      roleId: '1234567890123456789',
+      roleName: '角色一',
+    })
+    await expect(api.getBindRole('access-token', 'uid-1')).resolves.toEqual({})
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://bbs-api.tajiduo.com/apihub/api/getGameBindRole?uid=uid-1&gameId=1256',
+      expect.objectContaining({
+        method: 'GET',
+        headers: { Authorization: 'access-token' },
+      }),
+    )
+  })
+
   it('reads bound game roles from record cards', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       code: 0,

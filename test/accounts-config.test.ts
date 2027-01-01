@@ -117,6 +117,41 @@ describe('parseAccountsSecret', () => {
     ).toThrow('可选字段 accessToken 如提供则必须是非空字符串')
   })
 
+  it('normalizes numeric roleId from accounts written by older login flows', () => {
+    const accounts = parseAccountsSecret(
+      JSON.stringify([
+        {
+          id: 'main',
+          name: '主账号',
+          uid: '123456',
+          deviceId: 'device-a',
+          refreshToken: 'refresh-a',
+          roleId: 123456,
+          roleName: '角色一',
+        },
+      ]),
+    )
+
+    expect(accounts[0]?.roleId).toBe('123456')
+    expect(accounts[0]?.roleName).toBe('角色一')
+  })
+
+  it('ignores empty or unbound optional role fields', () => {
+    const base = {
+      id: 'main',
+      name: '主账号',
+      uid: '123456',
+      deviceId: 'device-a',
+      refreshToken: 'refresh-a',
+    }
+
+    expect(parseAccountsSecret(JSON.stringify([{ ...base, roleId: '', roleName: '' }]))[0]).not.toHaveProperty('roleId')
+    expect(parseAccountsSecret(JSON.stringify([{ ...base, roleId: 0, roleName: null }]))[0]).not.toHaveProperty('roleName')
+    expect(() =>
+      parseAccountsSecret(JSON.stringify([{ ...base, roleId: true }])),
+    ).toThrow('可选字段 roleId 如提供则必须是非空字符串')
+  })
+
   it('drops legacy plaintext password fields from parsed accounts', () => {
     const accounts = parseAccountsSecret(
       JSON.stringify([

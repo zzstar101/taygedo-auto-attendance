@@ -56,8 +56,8 @@ export function parseAccountsSecret(secret: string): TaygedoAccount[] {
     assignOptionalString(parsedAccount, account, 'phone')
     assignOptionalEncryptedPassword(parsedAccount, account, index, id)
 
-    const roleId = optionalString(account, 'roleId')
-    const roleName = optionalString(account, 'roleName')
+    const roleId = optionalRoleId(account)
+    const roleName = optionalRoleName(account)
     if (roleId) {
       parsedAccount.roleId = roleId
     }
@@ -164,6 +164,36 @@ function optionalString(account: Record<string, unknown>, field: keyof TaygedoAc
     throw new Error(`可选字段 ${field} 如提供则必须是非空字符串`)
   }
   return value
+}
+
+/**
+ * 兼容旧版登录流程写入的数字 roleId（接口原始类型就是数字），
+ * 统一转成字符串；0 表示未绑定角色，空值直接忽略。
+ */
+function optionalRoleId(account: Record<string, unknown>): string | undefined {
+  const value = account.roleId
+  if (value === undefined || value === null) {
+    return undefined
+  }
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value === 0 ? undefined : String(value)
+  }
+  if (typeof value !== 'string') {
+    throw new Error('可选字段 roleId 如提供则必须是非空字符串')
+  }
+  const text = value.trim()
+  return text === '' || text === '0' ? undefined : text
+}
+
+function optionalRoleName(account: Record<string, unknown>): string | undefined {
+  const value = account.roleName
+  if (value === undefined || value === null) {
+    return undefined
+  }
+  if (typeof value !== 'string') {
+    throw new Error('可选字段 roleName 如提供则必须是非空字符串')
+  }
+  return value.trim() === '' ? undefined : value
 }
 
 function assignOptionalString(
